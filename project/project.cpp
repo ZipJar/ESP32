@@ -9,21 +9,21 @@
 #include <lvgl.h>
 
 // Wi-Fi credentials
-static const char *WIFI_SSID = "AN";
-static const char *WIFI_PASSWORD = "3feC=Mic@iKsi&Da";
+static const char *WIFI_SSID = "ssid";
+static const char *WIFI_PASSWORD = "password";
 
 LilyGo_Class amoled;
 
 static lv_obj_t *tileview;
+static lv_obj_t *t0; // Boot screen tile
 static lv_obj_t *t1;
 static lv_obj_t *t2;
 static lv_obj_t *t3;
-static lv_obj_t *t4;
 
+static lv_obj_t *t0_label; // Boot screen label
 static lv_obj_t *t1_label;
 static lv_obj_t *t2_label;
 static lv_obj_t *t3_label;
-static lv_obj_t *t4_label;
 
 static bool t2_dark = false; // start tile #2 in light mode
 
@@ -211,50 +211,7 @@ static void on_tile2_clicked(lv_event_t *e)
     apply_tile_colors(t2, t2_label, t2_dark);
 }
 
-// Function: Polished 3-second boot screen
-static void show_boot_screen()
-{
-    lv_obj_t *scr = lv_scr_act();
-
-    // Black background
-    lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
-
-    // Label: Name, Group, Firmware
-    lv_obj_t *label = lv_label_create(scr);
-    lv_label_set_text_fmt(label, "Group 8\nFirmware v1.2.0");
-    lv_obj_set_style_text_font(label, &lv_font_montserrat_28, 0);
-    lv_obj_set_style_text_color(label, lv_color_white(), 0);
-    lv_obj_center(label);
-
-    // Horizontal progress line
-    lv_obj_t *bar = lv_bar_create(scr);
-    lv_obj_set_size(bar, 220, 8);
-    lv_obj_align(bar, LV_ALIGN_BOTTOM_MID, 0, -50);
-    lv_bar_set_range(bar, 0, 100);
-    lv_bar_set_value(bar, 0, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(bar, lv_color_white(), 0);
-
-    // Animate line over exactly 3 seconds
-    const unsigned long duration_ms = 3000;
-    unsigned long startTime = millis();
-
-    while (millis() - startTime < duration_ms)
-    {
-        unsigned long elapsed = millis() - startTime;
-        int lineValue = (elapsed * 100) / duration_ms;
-        if (lineValue > 100)
-            lineValue = 100;
-
-        lv_bar_set_value(bar, lineValue, LV_ANIM_OFF);
-        lv_timer_handler();
-        delay(5);
-    }
-
-    lv_obj_clean(scr); // clear before main UI
-}
-
-// Function: Update Wi-Fi status on Tile #4 (non-blocking, smooth)
+// Function: Update Wi-Fi status on Tile #5 (non-blocking, smooth)
 static void update_wifi_status()
 {
     wl_status_t current_status = WiFi.status();
@@ -286,14 +243,25 @@ static void create_ui()
     lv_obj_set_size(tileview, lv_disp_get_hor_res(NULL), lv_disp_get_ver_res(NULL));
     lv_obj_set_scrollbar_mode(tileview, LV_SCROLLBAR_MODE_OFF);
 
-    // Add three horizontal tiles
-    t1 = lv_tileview_add_tile(tileview, 0, 0, LV_DIR_HOR);
-    t2 = lv_tileview_add_tile(tileview, 1, 0, LV_DIR_HOR);
-    t3 = lv_tileview_add_tile(tileview, 2, 0, LV_DIR_HOR);
-    t4 = lv_tileview_add_tile(tileview, 3, 0, LV_DIR_HOR); // Wi-Fi tile
+    // Add tiles (now starting with t0 for boot screen)
+    t0 = lv_tileview_add_tile(tileview, 0, 0, LV_DIR_HOR); // Boot screen tile
+    t1 = lv_tileview_add_tile(tileview, 1, 0, LV_DIR_HOR);
+    t2 = lv_tileview_add_tile(tileview, 2, 0, LV_DIR_HOR);
+    t3 = lv_tileview_add_tile(tileview, 3, 0, LV_DIR_HOR);
+    t4 = lv_tileview_add_tile(tileview, 4, 0, LV_DIR_HOR); // Wi-Fi tile
+
+    // Tile #0 - Boot Screen (NEW)
+    lv_obj_set_style_bg_color(t0, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(t0, LV_OPA_COVER, 0);
+    
+    t0_label = lv_label_create(t0);
+    lv_label_set_text(t0_label, "Group 8\nFirmware v1.2.0");
+    lv_obj_set_style_text_font(t0_label, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_color(t0_label, lv_color_white(), 0);
+    lv_obj_center(t0_label);
 
     // Tile #1
-    // IDK, for now just the current temperature.
+    // Current temperature
     t1_label = lv_label_create(t1);
     lv_label_set_text(t1_label, "Current temperature: Nope...");
     lv_obj_set_style_text_font(t1_label, &lv_font_montserrat_28, 0);
@@ -475,10 +443,7 @@ void setup()
 
     beginLvglHelper(amoled);
 
-    // Show boot screen for 3 seconds
-    show_boot_screen();
-
-    // Create main UI
+    // Create main UI (boot screen is now tile 0)
     create_ui();
 
     // Connect Wi-Fi once (non-blocking)
